@@ -64,12 +64,14 @@ namespace Imobilizado.App
             lblAncora = new Label { AutoSize = true, Location = new Point(258, 72), ForeColor = Color.DimGray };
 
             // posição fixa à esquerda (sem Anchor=Right, que com Dock joga o botão pra fora da área visível)
+            // Botões à DIREITA do lblAncora: ele é AutoSize ("Saldos iniciais de: PTPLA2025.DBF"
+            // chega a ~x=448) e, por vir antes na z-order, cobriria um botão colocado antes disso.
             // Razão da conta selecionada (como o btnRazao do balancete do ApoioContabil2020)
-            btnRazao = new Button { Text = "&Razão da conta…", Location = new Point(390, 66), Width = 130, Enabled = false };
+            btnRazao = new Button { Text = "&Razão da conta…", Location = new Point(470, 66), Width = 130, Enabled = false };
             btnRazao.Click += (s, e) => AbrirRazao();
-            btnNovas = new Button { Text = "Contas novas no PTPLA…", Location = new Point(526, 66), Width = 180, Enabled = false };
+            btnNovas = new Button { Text = "Contas novas no PTPLA…", Location = new Point(606, 66), Width = 180, Enabled = false };
             btnNovas.Click += (s, e) => ConferirContasNovas();
-            btnExcel = new Button { Text = "Exportar Excel…", Location = new Point(712, 66), Width = 130, Enabled = false };
+            btnExcel = new Button { Text = "Exportar Excel…", Location = new Point(792, 66), Width = 130, Enabled = false };
             btnExcel.Click += (s, e) => ExportarExcel();
 
             topo.Controls.AddRange(new Control[] { lblPasta, txtPasta, btnPasta, lblP, dtDe, lblAte, dtAte, chkSintetico, chkFechamento, btnCalcular, lblCt, txtConta, lblAncora, btnRazao, btnNovas, btnExcel });
