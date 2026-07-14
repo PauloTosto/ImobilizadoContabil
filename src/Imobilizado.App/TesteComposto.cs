@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
@@ -20,6 +21,67 @@ namespace Imobilizado.App
             Action<string> P = s => { Console.WriteLine(s); log.AppendLine(s); System.IO.File.WriteAllText(caminho, log.ToString()); };
             try { RodarInterno(pasta, mestreMovId == 0 ? 74052m : mestreMovId, P); }
             catch (Exception ex) { P("EXCEÇÃO: " + ex); }
+        }
+
+        /// <summary>Valida o RAZÃO: p/ cada conta analítica, os movimentos coletados têm de somar exatamente os Débitos/Créditos do balancete, e o saldo final tem de fechar.</summary>
+        public static void TestaRazao(string pasta, string d1, string d2)
+        {
+            try
+            {
+                int ano = int.Parse(d2.Substring(0, 4));
+                var plano = Contabil.Core.PlanoContas.Carregar(System.IO.Path.Combine(pasta, "placon.DBF"),
+                    System.IO.Path.Combine(pasta, $"PTPLA{ano - 1}.DBF"));
+                var eng = new Contabil.Core.EngineSaldo(plano);
+                var movfin = System.IO.Path.Combine(pasta, "MOVFIN.DBF");
+
+                string corte = PareadorFolha.DataCorteFolha;
+                var ultimoPre = "20260430";
+                var corteLeitura = string.Compare(d2, ultimoPre, StringComparison.Ordinal) <= 0 ? d2 : ultimoPre;
+                var folhaRaw = new MovfinGravador(pasta).LerPeriodo("19000101", corteLeitura, null)
+                    .Where(l => (l.Doc ?? "").Trim() == "SIST_RURAL NW").ToList();
+                var extra = new PareadorFolha(plano).Parear(folhaRaw, corte).Select(l => new Contabil.Core.EngineSaldo.Mov
+                { Data = l.Data, Debito = l.Debito, Credito = l.Credito, Valor = l.Valor, Doc = l.Doc, DocFisc = l.DocFisc, Historico = l.Historico });
+                Func<string, string, bool> excluir = (doc, data) =>
+                    doc == "SIST_RURAL NW" && string.Compare(data, corte, StringComparison.Ordinal) < 0;
+
+                var movsPorConta = new Dictionary<string, List<Contabil.Core.EngineSaldo.Mov>>(StringComparer.OrdinalIgnoreCase);
+                Action<string, Contabil.Core.EngineSaldo.Mov> coletor = (nc, m) =>
+                {
+                    if (!movsPorConta.TryGetValue(nc, out var lst)) movsPorConta[nc] = lst = new List<Contabil.Core.EngineSaldo.Mov>();
+                    lst.Add(m);
+                };
+                var ap = eng.ApurarPeriodoComRollup(movfin, d1, d2, excluir, extra, coletor);
+
+                int contas = 0, ok = 0, dif = 0;
+                foreach (var kv in ap)
+                {
+                    var nc = kv.Key;
+                    if (!Contabil.Core.HierarquiaContas.EhAnalitica(nc)) continue;
+                    var a = kv.Value;
+                    if (a.Val2 == 0 && a.Val3 == 0) continue;
+                    contas++;
+                    movsPorConta.TryGetValue(nc, out var movs);
+                    movs = movs ?? new List<Contabil.Core.EngineSaldo.Mov>();
+                    decimal deb = 0, cred = 0;
+                    foreach (var m in movs)
+                    {
+                        if (plano.Resolver(m.Debito) == nc) deb += m.Valor;
+                        else if (plano.Resolver(m.Credito) == nc) cred += m.Valor;
+                    }
+                    bool casa = decimal.Round(deb, 2) == decimal.Round(a.Val2, 2)
+                             && decimal.Round(cred, 2) == decimal.Round(a.Val3, 2)
+                             && decimal.Round(a.Val1 + deb - cred, 2) == decimal.Round(a.SaldoFinal, 2);
+                    if (casa) ok++;
+                    else
+                    {
+                        dif++;
+                        if (dif <= 8) Console.WriteLine($"  DIF {nc}: razão D={deb:N2} C={cred:N2} | balancete D={a.Val2:N2} C={a.Val3:N2} | sdoFinal {a.SaldoFinal:N2} vs {a.Val1 + deb - cred:N2}");
+                    }
+                }
+                Console.WriteLine($"Contas analíticas com movimento: {contas} | razão fecha: {ok} | diverge: {dif}");
+                Console.WriteLine(dif == 0 ? "RAZAO OK (bate 100% com o balancete)" : "DIVERGÊNCIA!");
+            }
+            catch (Exception ex) { Console.WriteLine("ERRO: " + ex); }
         }
 
         /// <summary>Valida a regra da ABSORÇÃO: p/ cada SIST_ABSOR existente, compara o valor com Val2−Val3 do GRUPO do crédito (mês vs ano-até), excluindo o próprio SIST_ABSOR.</summary>

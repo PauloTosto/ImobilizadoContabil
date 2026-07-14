@@ -22,7 +22,7 @@ namespace Imobilizado.App
         private TextBox txtPasta, txtConta;
         private DateTimePicker dtDe, dtAte;
         private CheckBox chkSintetico, chkFechamento;
-        private Button btnPasta, btnCalcular, btnExcel, btnNovas;
+        private Button btnPasta, btnCalcular, btnExcel, btnNovas, btnRazao;
         private Label lblAncora, lblResumo;
         private DataGridView dgv;
         private StatusStrip status;
@@ -64,12 +64,17 @@ namespace Imobilizado.App
             lblAncora = new Label { AutoSize = true, Location = new Point(258, 72), ForeColor = Color.DimGray };
 
             // posição fixa à esquerda (sem Anchor=Right, que com Dock joga o botão pra fora da área visível)
-            btnNovas = new Button { Text = "Contas novas no PTPLA…", Location = new Point(470, 66), Width = 180, Enabled = false };
+            // Botões à DIREITA do lblAncora: ele é AutoSize ("Saldos iniciais de: PTPLA2025.DBF"
+            // chega a ~x=448) e, por vir antes na z-order, cobriria um botão colocado antes disso.
+            // Razão da conta selecionada (como o btnRazao do balancete do ApoioContabil2020)
+            btnRazao = new Button { Text = "&Razão da conta…", Location = new Point(470, 66), Width = 130, Enabled = false };
+            btnRazao.Click += (s, e) => AbrirRazao();
+            btnNovas = new Button { Text = "Contas novas no PTPLA…", Location = new Point(606, 66), Width = 180, Enabled = false };
             btnNovas.Click += (s, e) => ConferirContasNovas();
-            btnExcel = new Button { Text = "Exportar Excel…", Location = new Point(656, 66), Width = 130, Enabled = false };
+            btnExcel = new Button { Text = "Exportar Excel…", Location = new Point(792, 66), Width = 130, Enabled = false };
             btnExcel.Click += (s, e) => ExportarExcel();
 
-            topo.Controls.AddRange(new Control[] { lblPasta, txtPasta, btnPasta, lblP, dtDe, lblAte, dtAte, chkSintetico, chkFechamento, btnCalcular, lblCt, txtConta, lblAncora, btnNovas, btnExcel });
+            topo.Controls.AddRange(new Control[] { lblPasta, txtPasta, btnPasta, lblP, dtDe, lblAte, dtAte, chkSintetico, chkFechamento, btnCalcular, lblCt, txtConta, lblAncora, btnRazao, btnNovas, btnExcel });
             chkSintetico.CheckedChanged += (s, e) => { if (_apuracao != null) Exibir(); };
 
             dgv = new DataGridView
@@ -79,6 +84,7 @@ namespace Imobilizado.App
                 AutoGenerateColumns = true,
             };
             // SEM GridOrdena aqui: o balancete é relatório padrão — a ordem hierárquica do plano é fixa.
+            dgv.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) AbrirRazao(); };   // duplo-clique = razão
 
             lblResumo = new Label { Dock = DockStyle.Bottom, Height = 24, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(6, 0, 0, 0), Font = new Font(Font, FontStyle.Bold) };
             status = new StatusStrip(); statusLabel = new ToolStripStatusLabel("Informe a pasta e clique Calcular."); status.Items.Add(statusLabel);
@@ -105,6 +111,8 @@ namespace Imobilizado.App
         // estado calculado (chave = NUMCONTA)
         private Dictionary<string, EngineSaldo.Apuracao> _apuracao;
         private PlanoContas _plano;
+        /// <summary>numconta → movimentos do período que formam os débitos/créditos dela (alimenta o razão).</summary>
+        private Dictionary<string, List<EngineSaldo.Mov>> _movsPorConta;
 
         private void Calcular()
         {
@@ -141,7 +149,15 @@ namespace Imobilizado.App
                     (exclFech && doc == "SIST_BAL")
                     || (doc == "SIST_RURAL NW" && string.Compare(data, corte, StringComparison.Ordinal) < 0);
 
-                _apuracao = engine.ApurarPeriodoComRollup(movfin, d1, d2, excluir, extra);
+                // coleta, junto com a apuração, os movimentos que compõem o período de cada conta —
+                // é a fonte do razão (garante que ele mostre exatamente o que o balancete somou)
+                _movsPorConta = new Dictionary<string, List<EngineSaldo.Mov>>(StringComparer.OrdinalIgnoreCase);
+                Action<string, EngineSaldo.Mov> coletor = (nc, m) =>
+                {
+                    if (!_movsPorConta.TryGetValue(nc, out var lst)) _movsPorConta[nc] = lst = new List<EngineSaldo.Mov>();
+                    lst.Add(m);
+                };
+                _apuracao = engine.ApurarPeriodoComRollup(movfin, d1, d2, excluir, extra, coletor);
                 Exibir();
                 btnExcel.Enabled = btnNovas.Enabled = true;
                 int novasMov = NovasComMovimento().Count;
@@ -196,10 +212,31 @@ namespace Imobilizado.App
                 }).ToList();
         }
 
+        /// <summary>
+        /// Abre o razão da conta selecionada — espelha o btnRazao_Click do balancete do
+        /// ApoioContabil2020: só conta ANALÍTICA (sintética "…000" não tem razão próprio), e
+        /// passa o saldo anterior da linha para o razão acumular a partir dele.
+        /// </summary>
+        private void AbrirRazao()
+        {
+            if (_apuracao == null) { Aviso("Calcule o balancete primeiro."); return; }
+            var linha = dgv.CurrentRow?.DataBoundItem as LinhaBal;
+            if (linha == null) { Aviso("Selecione uma conta no balancete."); return; }
+            if (!HierarquiaContas.EhAnalitica(linha.Conta))
+            { Aviso($"A conta {linha.Conta} é sintética (grupo) — o razão é das contas analíticas."); return; }
+
+            _movsPorConta.TryGetValue(linha.Conta, out var movs);
+            _plano.Contas.TryGetValue(linha.Conta, out var c);
+            var f = new FrmRazaoConta(movs ?? new List<EngineSaldo.Mov>(), _plano, linha.Conta,
+                (c?.Descricao ?? linha.Descricao).Trim(), linha.SaldoAnterior, dtDe.Value, dtAte.Value);
+            f.Show(this);   // não-modal: dá p/ abrir vários razões e comparar com o balancete
+        }
+
         private void Exibir()
         {
             var linhas = MontarLinhas();
             dgv.DataSource = linhas;
+            if (btnRazao != null) btnRazao.Enabled = linhas.Count > 0;
             if (dgv.Columns.Contains("Nivel")) dgv.Columns["Nivel"].Visible = false;
             void Col(string n, string t, int w, bool dir)
             {

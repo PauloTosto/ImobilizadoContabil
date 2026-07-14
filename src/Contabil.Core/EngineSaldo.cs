@@ -95,6 +95,8 @@ namespace Contabil.Core
             public string Credito;  // apelido/cód-banco cru
             public decimal Valor;
             public string Doc;
+            public string DocFisc;    // só p/ exibição (razão) — não entra no cálculo
+            public string Historico;  // idem
         }
 
         /// <summary>Apuração de uma conta no período: VAL1 (saldo anterior), VAL2 (débitos), VAL3 (créditos).</summary>
@@ -113,8 +115,14 @@ namespace Contabil.Core
         /// (âncora, data1); VAL2 = débitos [data1,data2]; VAL3 = créditos [data1,data2];
         /// sempre filtrando por check_conta(contrapartida).
         /// </summary>
+        /// <param name="coletor">
+        /// opcional: recebe (numconta, movimento) de CADA movimento contado no PERÍODO (Val2/Val3)
+        /// de cada conta — é o que alimenta o razão da conta, garantindo que ele mostre exatamente
+        /// as linhas que formam os débitos/créditos do balancete.
+        /// </param>
         public Dictionary<string, Apuracao> ApurarPeriodo(string caminhoMovfin, string data1, string data2,
-            Func<string, string, bool> excluir = null, IEnumerable<Mov> extra = null)
+            Func<string, string, bool> excluir = null, IEnumerable<Mov> extra = null,
+            Action<string, Mov> coletor = null)
         {
             var ap = new Dictionary<string, Apuracao>(StringComparer.OrdinalIgnoreCase);
             foreach (var kv in _plano.Contas)
@@ -126,7 +134,11 @@ namespace Contabil.Core
                 var data = r["DATA"].Trim();
                 if (data.Length < 8 || string.Compare(data, data2, StringComparison.Ordinal) > 0) continue;
                 if (excluir != null && excluir(r["DOC"].Trim(), data)) continue;
-                Acumula(ap, r["DEBITO"], r["CREDITO"], Num(r["VALOR"]), data, data1);
+                Acumula(ap, new Mov
+                {
+                    Data = data, Debito = r["DEBITO"], Credito = r["CREDITO"], Valor = Num(r["VALOR"]),
+                    Doc = r["DOC"], DocFisc = r["DOC_FISC"], Historico = r["HIST"],
+                }, data1, coletor);
             }
 
             // movimentos extra (ex.: folha SIST_RURAL já pareada) — NÃO passam pelo excluir, pois são
@@ -136,14 +148,16 @@ namespace Contabil.Core
                 {
                     var data = (m.Data ?? "").Trim();
                     if (data.Length < 8 || string.Compare(data, data2, StringComparison.Ordinal) > 0) continue;
-                    Acumula(ap, m.Debito, m.Credito, m.Valor, data, data1);
+                    Acumula(ap, m, data1, coletor);
                 }
             return ap;
         }
 
         /// <summary>Acumula um movimento (débito/crédito crus) na apuração, com check_conta + âncora + referência financeira.</summary>
-        private void Acumula(Dictionary<string, Apuracao> ap, string debRaw, string credRaw, decimal valor, string data, string data1)
+        private void Acumula(Dictionary<string, Apuracao> ap, Mov mov, string data1, Action<string, Mov> coletor = null)
         {
+            string debRaw = mov.Debito, credRaw = mov.Credito, data = (mov.Data ?? "").Trim();
+            decimal valor = mov.Valor;
             // FILTRO "PREPARADO P/ CONTABILIDADE" (mesmo do FrmRazão ao montar o PTMOVFIN): descarta o
             // registro INTEIRO se algum lado preenchido não casa com um DESC2 analítico (ex.: lançamento
             // de depreciação gravado com o número cru 32170009, cujo DESC2 é 'ADM # FGTS' — não está apto).
@@ -163,14 +177,14 @@ namespace Contabil.Core
                 && MaiorQueAncora(data, cd.DataAncora) && CheckConta(credRaw) && ContaPorReferencia(contaD, debRaw))
             {
                 var a = ap[contaD];
-                if (antes) a.Val1 += valor; else a.Val2 += valor;
+                if (antes) a.Val1 += valor; else { a.Val2 += valor; coletor?.Invoke(contaD, mov); }
                 ap[contaD] = a;
             }
             if (contaC != null && _plano.Contas.TryGetValue(contaC, out var cc)
                 && MaiorQueAncora(data, cc.DataAncora) && CheckConta(debRaw) && ContaPorReferencia(contaC, credRaw))
             {
                 var a = ap[contaC];
-                if (antes) a.Val1 -= valor; else a.Val3 += valor;
+                if (antes) a.Val1 -= valor; else { a.Val3 += valor; coletor?.Invoke(contaC, mov); }
                 ap[contaC] = a;
             }
         }
@@ -207,9 +221,10 @@ namespace Contabil.Core
         /// gravado (rola direto das folhas, como o EngineSaldo já valida 99,7% vs PTPLA).
         /// </summary>
         public Dictionary<string, Apuracao> ApurarPeriodoComRollup(string caminhoMovfin, string data1, string data2,
-            Func<string, string, bool> excluir = null, IEnumerable<Mov> extra = null)
+            Func<string, string, bool> excluir = null, IEnumerable<Mov> extra = null,
+            Action<string, Mov> coletor = null)
         {
-            var direto = ApurarPeriodo(caminhoMovfin, data1, data2, excluir, extra);
+            var direto = ApurarPeriodo(caminhoMovfin, data1, data2, excluir, extra, coletor);
             var res = new Dictionary<string, Apuracao>(StringComparer.OrdinalIgnoreCase);
             foreach (var nc in _plano.Contas.Keys) res[nc] = new Apuracao();
 
