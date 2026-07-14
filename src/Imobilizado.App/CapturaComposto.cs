@@ -181,6 +181,45 @@ namespace Imobilizado.App
             f.Close();
         }
 
+        /// <summary>Captura o balancete calculado e o RAZÃO de uma conta (via botão), para conferência visual.</summary>
+        public static void RodarRazao(string pasta, string d1, string d2, string conta, string png)
+        {
+            var f = new FrmBalancete();
+            var _h = f.Handle;
+            T Campo<T>(string nome) => (T)typeof(FrmBalancete).GetField(nome, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(f);
+            Campo<TextBox>("txtPasta").Text = pasta;
+            Campo<DateTimePicker>("dtDe").Value = new DateTime(int.Parse(d1.Substring(0, 4)), int.Parse(d1.Substring(4, 2)), int.Parse(d1.Substring(6, 2)));
+            Campo<DateTimePicker>("dtAte").Value = new DateTime(int.Parse(d2.Substring(0, 4)), int.Parse(d2.Substring(4, 2)), int.Parse(d2.Substring(6, 2)));
+            Campo<TextBox>("txtConta").Text = conta;
+            typeof(FrmBalancete).GetMethod("Calcular", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(f, null);
+            f.Show();
+            Application.DoEvents();
+            // seleciona a conta exata no grid e aciona o razão
+            var dgv = Campo<DataGridView>("dgv");
+            foreach (DataGridViewRow row in dgv.Rows)
+            {
+                var item = row.DataBoundItem;
+                var nc = item?.GetType().GetProperty("Conta")?.GetValue(item) as string;
+                if (nc == conta) { dgv.CurrentCell = row.Cells[0]; break; }
+            }
+            typeof(FrmBalancete).GetMethod("AbrirRazao", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(f, null);
+            Application.DoEvents();
+            System.Threading.Thread.Sleep(400);
+            Application.DoEvents();
+            var razao = Application.OpenForms.OfType<FrmRazaoConta>().FirstOrDefault();
+            if (razao == null) { Console.WriteLine("Razão não abriu!"); return; }
+            razao.StartPosition = FormStartPosition.Manual;
+            razao.Location = new Point(0, 0);
+            Application.DoEvents();
+            using (var bmp = new Bitmap(razao.Width, razao.Height))
+            {
+                using (var gr = Graphics.FromImage(bmp)) { var hdc = gr.GetHdc(); PrintWindow(razao.Handle, hdc, 0); gr.ReleaseHdc(hdc); }
+                bmp.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+            }
+            razao.Close(); f.Close();
+            Console.WriteLine("Capturado em " + png);
+        }
+
         /// <summary>Captura o FrmPrincipal (menu) para conferência visual.</summary>
         public static void RodarPrincipal(string png)
         {

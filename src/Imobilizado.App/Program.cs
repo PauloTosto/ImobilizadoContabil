@@ -38,6 +38,9 @@ namespace Imobilizado.App
                 using (var f20 = new FrmEntSai()) { var _ = f20.Handle; }
                 using (var f21 = new FrmEntSaiItem(null, null)) { var _ = f21.Handle; }
                 using (var f22 = new FrmBalancoProdutos()) { var _ = f22.Handle; }
+                using (var f23 = new FrmRazaoConta(new System.Collections.Generic.List<Contabil.Core.EngineSaldo.Mov>(), null,
+                    "11126001", "TESTE", 0m, new DateTime(2026, 1, 1), new DateTime(2026, 1, 31)))
+                { var _ = f23.Handle; }
                 Console.WriteLine("SELFTEST OK");
                 return;
             }
@@ -96,6 +99,12 @@ namespace Imobilizado.App
                 return;
             }
 
+            if (args.Length > 5 && args[0] == "--capturarazao")
+            {
+                CapturaComposto.RodarRazao(args[1], args[2], args[3], args[4], args[5]);
+                return;
+            }
+
             if (args.Length > 2 && args[0] == "--capturalancedit")
             {
                 CapturaComposto.RodarLancEdit(args[1], args[2]);
@@ -148,6 +157,12 @@ namespace Imobilizado.App
             if (args.Length > 2 && args[0] == "--testmotorabsorcao")
             {
                 TesteComposto.TestaMotorAbsorcao(args[1], args[2]);
+                return;
+            }
+
+            if (args.Length > 3 && args[0] == "--testrazao")
+            {
+                TesteComposto.TestaRazao(args[1], args[2], args[3]);
                 return;
             }
 
