@@ -38,7 +38,7 @@ namespace Imobilizado.App
             StartPosition = FormStartPosition.CenterParent;
             MinimizeBox = false;
             ClientSize = new Size(640, 480);
-            MinimumSize = new Size(560, 420);
+            MinimumSize = new Size(656, 420);
             MontarUI();
             _fonte = Autocomplete.DeContas(_plano);
             Autocomplete.Aplicar(txtPrincipal, _fonte);
@@ -99,10 +99,21 @@ namespace Imobilizado.App
             lblTotal = new Label { Location = new Point(8, 6), AutoSize = true, Font = new Font(Font, FontStyle.Bold) };
             btnDiferenca = new Button { Text = "↓ Lançar diferença", Location = new Point(8, 30), Width = 160, Height = 26 };
             btnDiferenca.Click += (s, e) => LancarDiferenca();
-            var btnOk = new Button { Text = "Salvar", Location = new Point(380, 28), Width = 110, Height = 28, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            // Salvar/Cancelar num FlowLayoutPanel Dock=Right: Location absoluto + Anchor=Right num
+            // painel recém-criado ancora contra a largura provisória (200px) e joga o botão para fora
+            // da tela — era por isso que o diálogo não tinha botão de salvar. Ver docs/DECISOES.md.
+            var botoes = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right, FlowDirection = FlowDirection.RightToLeft, WrapContents = false,
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 18, 0, 0),
+            };
+            var btnCancel = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, Width = 110, Height = 28, Margin = new Padding(3, 0, 0, 0) };
+            var btnOk = new Button { Text = "Salvar", Width = 110, Height = 28, Margin = new Padding(3, 0, 0, 0) };
             btnOk.Click += (s, e) => Confirmar();
-            var btnCancel = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, Location = new Point(500, 28), Width = 110, Height = 28, Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            rodape.Controls.AddRange(new Control[] { lblTotal, btnDiferenca, btnOk, btnCancel });
+            // RightToLeft: o 1º adicionado fica mais à direita.
+            botoes.Controls.Add(btnCancel);
+            botoes.Controls.Add(btnOk);
+            rodape.Controls.AddRange(new Control[] { botoes, lblTotal, btnDiferenca });
             CancelButton = btnCancel;
 
             Controls.Add(dgvLinhas);

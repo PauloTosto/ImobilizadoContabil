@@ -30,7 +30,7 @@ namespace Imobilizado.App
         {
             Text = "Importar RELACIONA — planilha PESQUISA";
             StartPosition = FormStartPosition.CenterScreen;
-            MinimumSize = new Size(900, 540);
+            MinimumSize = new Size(980, 540);
             Size = new Size(1020, 620);
             MontarUI();
             txtPasta.Text = ConfigApp.CarregarPastaDados();

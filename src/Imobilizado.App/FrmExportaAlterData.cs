@@ -39,7 +39,7 @@ namespace Imobilizado.App
         {
             Text = "Exportar Lote — AlterData";
             StartPosition = FormStartPosition.CenterScreen;
-            MinimumSize = new Size(960, 560);
+            MinimumSize = new Size(980, 560);
             Size = new Size(1080, 660);
             MontarUI();
             txtPasta.Text = ConfigApp.CarregarPastaDados();

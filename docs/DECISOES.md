@@ -71,9 +71,41 @@ empiricamente numa CÓPIA dos dados antes de afirmar que algo funciona.**
 
 ## Armadilhas de WinForms já resolvidas
 
-- **Botão sumindo**: `Anchor=Top|Right` + posição absoluta num painel `Dock=Bottom`
-  calcula a âncora contra a largura errada e joga o botão pra fora. Usar
-  `FlowLayoutPanel` (posiciona sozinho). Confirmar **visualmente** com PrintWindow.
+- **Botão sumindo (a armadilha nº 1 do projeto)**: um `Panel` recém-construído tem a
+  largura padrão de **200px** — ele só é dimensionado quando entra em `Controls` do
+  form. Filho com `Location` absoluto + `Anchor=Right` adicionado *antes* disso tem a
+  âncora fotografada contra esses 200px: a distância até a borda direita fica negativa
+  e, quando o painel cresce, o controle vai parar centenas de pixels fora da área
+  visível. **Não dá erro nenhum, o botão simplesmente não existe na tela.**
+  Solução: botões da direita num
+  `FlowLayoutPanel { Dock = Right, FlowDirection = RightToLeft, AutoSize = true }`
+  (ele se posiciona sozinho, sem âncora); se algum irmão precisar mesmo esticar
+  (`Anchor=Left|Right`, ex.: o campo "Pasta de dados"), criar o painel já com
+  `Width = ClientSize.Width` para a âncora ser fotografada contra a largura final.
+  O `FlowLayoutPanel` tem de entrar em `Controls` **antes** dos irmãos absolutos:
+  em WinForms o índice 0 é o mais à frente na z-order (foi por isso que o `lblAncora`
+  do balancete cobria o botão do razão).
+  Auditoria de 10/09/2026 (`--auditalayout`) achou o mesmo bug em 5 telas, todas
+  corrigidas: `FrmApropriacao`/`FrmImobilizado`/`FrmLancamentos`/`FrmPlacon` (o "..."
+  de escolher pasta, mais o "Carregar" do PLACON) e `FrmLancamentoComposto` — este
+  último **sem botão Salvar nem Cancelar desde sempre**; só dava para fechar no Esc.
+- **`--auditalayout <pastaPng>`**: abre todas as telas, salva um PNG de cada
+  (PrintWindow) e lista todo controle cujo retângulo caiu fora do cliente do pai —
+  no tamanho padrão, no `MinimumSize` e num tamanho maior. É o guarda-costas da
+  armadilha acima; rodar depois de mexer em layout. Ler o **código não basta**: o
+  sintoma é silencioso, só a captura/vistoria mostra.
+- **`MinimumSize` menor do que o layout**: com controles de posição fixa, o
+  `MinimumSize` da janela é um contrato — se o usuário puder encolher a janela
+  abaixo da largura de projeto, o controle mais à direita fica cortado (some pela
+  borda, sem erro). Regra: **largura mínima = borda direita do controle fixo mais à
+  direita + o padding do painel + folga**, e para diálogo de layout fixo o mínimo é a
+  própria largura de projeto. Ajustados em 10/09/2026, tudo medido pelo
+  `--auditalayout`: `FrmLancamentos` 940→990 (o `cboContab` "Contabilidade" terminava
+  em 953), `FrmBalancete` 940→960 (`Calcular`, 926), `FrmExportaAlterData` 960→980
+  (`Preparar`, 946), `FrmImportaRelaciona` 900→980 (`Escolher .xlsx…`, 946),
+  `FrmGrupoComposto` 720→740 (o rodapé `FlowLayoutPanel` precisa de 714 de cliente e
+  empurrava o label do balanço para x=-7) e `FrmLancamentoComposto` 560→656
+  (= largura de projeto; `txtPrincipalValor` termina em 615).
 - **Edição de célula não salva**: `DataGridView` não comita a célula em edição ao
   clicar no botão. Chamar `EndEdit()`/`CommitEdit()` no início do Salvar.
 - Sem aspas `"` dentro de interpolação `$"..."` (LangVersion 7.3) — extrair p/ variável.

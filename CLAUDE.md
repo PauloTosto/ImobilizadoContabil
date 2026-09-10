@@ -54,6 +54,9 @@ Solução: `ImobilizadoContabil.slnx` (formato novo do VS 2026).
 - Modos de diagnóstico (apontar para CÓPIA dos dados):
   `--testcomposto <pasta> [movid]` · `--capturacomposto <pasta> <movid> <png>` ·
   `--testmask` · `--lancamentos` · `--placon` · `--apropriacao`.
+- **Auditoria de layout**: `ImobilizadoContabil.exe --auditalayout <pastaPng>` abre
+  todas as telas, salva um PNG de cada e acusa controle fora da área visível (a
+  armadilha do `Anchor=Right`, ver `docs/DECISOES.md`). Rodar ao mexer em layout.
 
 ## Modelo de dados MOVFIN (essencial)
 

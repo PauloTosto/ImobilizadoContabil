@@ -47,7 +47,7 @@ namespace Imobilizado.App
             FormBorderStyle = FormBorderStyle.Sizable;
             MinimizeBox = false;
             ClientSize = new Size(820, 460);
-            MinimumSize = new Size(720, 380);
+            MinimumSize = new Size(740, 380);
 
             MontarUI();
             _fonte = Autocomplete.DeContas(_plano);

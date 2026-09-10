@@ -32,7 +32,7 @@ namespace Imobilizado.App
         {
             Text = "Balancete — Contabilidade";
             StartPosition = FormStartPosition.CenterScreen;
-            MinimumSize = new Size(940, 560);
+            MinimumSize = new Size(960, 560);
             Size = new Size(1060, 660);
             MontarUI();
             txtPasta.Text = ConfigApp.CarregarPastaDados();

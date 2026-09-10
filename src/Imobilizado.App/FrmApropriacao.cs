@@ -43,11 +43,21 @@ namespace Imobilizado.App
 
         private void MontarUI()
         {
-            var topo = new Panel { Dock = DockStyle.Top, Height = 82, Padding = new Padding(8) };
+            // Painel já nasce com a largura final: um Panel recém-criado tem 200px, e o Anchor dos
+            // filhos é fotografado contra essa largura provisória. Sem isso, Location absoluto +
+            // Anchor=Right joga o controle para fora da área visível. Ver docs/DECISOES.md.
+            var topo = new Panel { Dock = DockStyle.Top, Height = 82, Padding = new Padding(8), Width = ClientSize.Width };
             var lblPasta = new Label { Text = "Pasta de dados:", AutoSize = true, Location = new Point(10, 12) };
-            txtPasta = new TextBox { Location = new Point(120, 8), Width = 560, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            btnPasta = new Button { Text = "...", Location = new Point(686, 7), Width = 34, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            // O "..." fica num FlowLayoutPanel colado na direita (mesma solução do FrmRazaoConta).
+            var botoesPasta = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right, FlowDirection = FlowDirection.RightToLeft, WrapContents = false,
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            };
+            txtPasta = new TextBox { Location = new Point(120, 8), Width = ClientSize.Width - 120 - 55, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            btnPasta = new Button { Text = "...", Width = 34, Height = 23, Margin = new Padding(3, 0, 0, 0) };
             btnPasta.Click += (s, e) => EscolherPasta();
+            botoesPasta.Controls.Add(btnPasta);
 
             var lblData = new Label { Text = "Apurar até a data:", AutoSize = true, Location = new Point(10, 46) };
             dtData = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Location = new Point(125, 42), Width = 110, Value = new DateTime(DateTime.Today.Year, 12, 31) };
@@ -56,7 +66,8 @@ namespace Imobilizado.App
             txtAncora = new TextBox { Location = new Point(360, 42), Width = 160 };
             btnCalcular = new Button { Text = "Calcular (preview)", Location = new Point(530, 41), Width = 150 };
             btnCalcular.Click += (s, e) => Calcular();
-            topo.Controls.AddRange(new Control[] { lblPasta, txtPasta, btnPasta, lblData, dtData, lblAnc, txtAncora, btnCalcular });
+            // botoesPasta primeiro: em WinForms o índice 0 é o mais à frente na z-order.
+            topo.Controls.AddRange(new Control[] { botoesPasta, lblPasta, txtPasta, lblData, dtData, lblAnc, txtAncora, btnCalcular });
 
             dgv = new DataGridView
             {

@@ -36,13 +36,25 @@ namespace Imobilizado.App
 
         private void MontarUI()
         {
-            var topo = new Panel { Dock = DockStyle.Top, Height = 76, Padding = new Padding(8) };
+            // Painel já nasce com a largura final: um Panel recém-criado tem 200px, e o Anchor dos
+            // filhos é fotografado contra essa largura provisória. Sem isso, Location absoluto +
+            // Anchor=Right joga o controle para fora da área visível. Ver docs/DECISOES.md.
+            var topo = new Panel { Dock = DockStyle.Top, Height = 76, Padding = new Padding(8), Width = ClientSize.Width };
             var lblPasta = new Label { Text = "Pasta de dados:", AutoSize = true, Location = new Point(10, 12) };
-            txtPasta = new TextBox { Location = new Point(120, 8), Width = 540, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            btnPasta = new Button { Text = "...", Location = new Point(666, 7), Width = 34, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            // "..." e "Carregar" num FlowLayoutPanel colado na direita (como no FrmRazaoConta).
+            var botoesPasta = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right, FlowDirection = FlowDirection.RightToLeft, WrapContents = false,
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            };
+            txtPasta = new TextBox { Location = new Point(120, 8), Width = ClientSize.Width - 120 - 148, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            btnPasta = new Button { Text = "...", Width = 34, Height = 23, Margin = new Padding(3, 0, 0, 0) };
             btnPasta.Click += (s, e) => EscolherPasta();
-            btnRecarregar = new Button { Text = "Carregar", Location = new Point(706, 7), Width = 90, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnRecarregar = new Button { Text = "Carregar", Width = 90, Height = 23, Margin = new Padding(3, 0, 0, 0) };
             btnRecarregar.Click += (s, e) => Carregar();
+            // RightToLeft: o 1º adicionado fica mais à direita.
+            botoesPasta.Controls.Add(btnRecarregar);
+            botoesPasta.Controls.Add(btnPasta);
 
             var lblFiltro = new Label { Text = "Filtro:", AutoSize = true, Location = new Point(10, 46) };
             txtFiltro = new TextBox { Location = new Point(120, 42), Width = 260 };
@@ -53,7 +65,8 @@ namespace Imobilizado.App
             btnAlterar.Click += (s, e) => Alterar();
             btnExcluir = new Button { Text = "&Excluir conta", Location = new Point(620, 41), Width = 105, Enabled = false };
             btnExcluir.Click += (s, e) => Excluir();
-            topo.Controls.AddRange(new Control[] { lblPasta, txtPasta, btnPasta, btnRecarregar, lblFiltro, txtFiltro, btnIncluir, btnAlterar, btnExcluir });
+            // botoesPasta primeiro: em WinForms o índice 0 é o mais à frente na z-order.
+            topo.Controls.AddRange(new Control[] { botoesPasta, lblPasta, txtPasta, lblFiltro, txtFiltro, btnIncluir, btnAlterar, btnExcluir });
 
             dgv = new DataGridView
             {
